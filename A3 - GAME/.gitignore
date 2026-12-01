@@ -1,0 +1,50 @@
+# Python: arquivos compilados / cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Ambientes virtuais
+.venv/
+venv/
+env/
+ENV/
+.env
+.envrc
+
+# Empacotamento / build (ex.: PyInstaller para gerar o .exe do jogo)
+build/
+dist/
+*.egg-info/
+*.egg
+*.spec
+
+# Testes e cobertura
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+
+# Type checkers
+.mypy_cache/
+.pytype/
+.pyre/
+
+# Jupyter
+.ipynb_checkpoints
+
+# Editores / IDEs
+.vscode/
+.idea/
+*.code-workspace
+*.swp
+*~
+
+# Sistema operacional
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log

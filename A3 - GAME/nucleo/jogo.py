@@ -18,7 +18,8 @@ class Jogo:
 
     def __init__(self):
         pygame.init()
-        self.tela = pygame.display.set_mode((config.LARGURA, config.ALTURA))
+        self.tela_cheia = False
+        self.tela = self._criar_janela()
         pygame.display.set_caption(config.TITULO)
         self.relogio = pygame.time.Clock()
         self.rodando = True
@@ -28,6 +29,15 @@ class Jogo:
         self._efeitos_indisponiveis = set()
         self._musica_atual = None
         self._efeitos_audio = {}
+
+    def _criar_janela(self):
+        flags = pygame.SCALED
+        flags |= pygame.FULLSCREEN if self.tela_cheia else pygame.RESIZABLE
+        return pygame.display.set_mode((config.LARGURA, config.ALTURA), flags)
+
+    def alternar_tela_cheia(self):
+        self.tela_cheia = not self.tela_cheia
+        self.tela = self._criar_janela()
 
     def iniciar_musica_menu(self):
         self._iniciar_musica("Intro.mp3")
@@ -115,6 +125,11 @@ class Jogo:
             for evento in eventos:
                 if evento.type == pygame.QUIT:
                     self.sair()
+                elif evento.type == pygame.KEYDOWN and (
+                    evento.key == pygame.K_F11
+                    or (evento.key == pygame.K_RETURN and evento.mod & pygame.KMOD_ALT)
+                ):
+                    self.alternar_tela_cheia()
 
             self.cena.eventos(eventos)
             self.cena.atualizar(dt)

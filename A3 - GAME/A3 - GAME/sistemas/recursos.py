@@ -1,0 +1,447 @@
+"""Desenhos procedurais e texto da batalha final."""
+import pygame
+
+
+_TAMANHOS_SPRITES = {
+    "dragao_chao": (520, 372),
+    "dragao_voando": (520, 372),
+    "princesa": (176, 234),
+    "cavalo": (340, 256),
+    "fogo": (64, 64),
+    "gosma": (32, 32),
+}
+_SPRITES = {}
+
+
+def _desenhar_dragao(superficie):
+    contorno = (30, 16, 28)
+    escama_escura = (66, 22, 38)
+    escama = (117, 35, 48)
+    escama_luz = (158, 53, 56)
+    membrana = (76, 25, 45)
+    osso = (218, 190, 145)
+
+    pygame.draw.polygon(superficie, contorno, [
+        (164, 203), (99, 151), (18, 102), (48, 177),
+        (24, 242), (92, 267), (177, 294),
+    ])
+    pygame.draw.polygon(superficie, escama_escura, [
+        (155, 207), (96, 162), (38, 119), (65, 183),
+        (43, 237), (99, 253), (170, 278),
+    ])
+    pygame.draw.line(superficie, escama_luz, (145, 221), (56, 184), 5)
+    pygame.draw.polygon(superficie, contorno, [
+        (196, 205), (194, 115), (120, 25), (145, 113),
+        (94, 77), (124, 170), (168, 223),
+    ])
+    pygame.draw.polygon(superficie, membrana, [
+        (191, 199), (185, 123), (132, 48), (151, 129),
+        (111, 98), (134, 168), (171, 210),
+    ])
+    pygame.draw.line(superficie, escama_luz, (191, 198), (132, 48), 4)
+    pygame.draw.line(superficie, escama_luz, (187, 189), (111, 98), 3)
+    pygame.draw.polygon(superficie, contorno, [
+        (218, 205), (132, 50), (290, 105), (333, 207),
+    ])
+    pygame.draw.polygon(superficie, membrana, [
+        (220, 196), (148, 65), (276, 111), (320, 196),
+    ])
+    for ponta in ((148, 65), (190, 81), (232, 96), (276, 111)):
+        pygame.draw.line(superficie, escama_luz, (220, 197), ponta, 4)
+    pygame.draw.line(superficie, (190, 72, 72), (148, 65), (190, 81), 2)
+    pygame.draw.line(superficie, (190, 72, 72), (190, 81), (232, 96), 2)
+
+    pygame.draw.polygon(superficie, contorno, [
+        (151, 243), (193, 244), (199, 300), (183, 326),
+        (145, 316), (139, 286),
+    ])
+    pygame.draw.polygon(superficie, escama_escura, [
+        (157, 250), (188, 251), (190, 300), (178, 316),
+        (151, 309), (147, 284),
+    ])
+    pygame.draw.polygon(superficie, contorno, [
+        (306, 244), (348, 239), (361, 275), (352, 312),
+        (322, 327), (299, 304),
+    ])
+    pygame.draw.polygon(superficie, escama_escura, [
+        (313, 250), (342, 247), (353, 276), (345, 306),
+        (323, 316), (306, 300),
+    ])
+    for x in (148, 163, 178, 315, 330, 345):
+        pygame.draw.polygon(superficie, contorno, [
+            (x, 309), (x + 11, 312), (x + 7, 337), (x - 3, 330),
+        ])
+        pygame.draw.polygon(superficie, osso, [
+            (x + 1, 314), (x + 7, 316), (x + 4, 328),
+        ])
+
+    pygame.draw.ellipse(superficie, contorno, (123, 143, 307, 199))
+    pygame.draw.ellipse(superficie, escama, (130, 150, 291, 182))
+    pygame.draw.ellipse(superficie, escama_luz, (157, 160, 212, 110))
+    pygame.draw.ellipse(superficie, escama_escura, (210, 224, 159, 87))
+    pygame.draw.ellipse(superficie, (177, 82, 71), (220, 231, 141, 72))
+    for i in range(4):
+        y = 247 + i * 13
+        pygame.draw.arc(superficie, (104, 43, 51), (229, y, 122, 34), 3.35, 6.05, 3)
+
+    for row, y in enumerate((178, 201, 222)):
+        for coluna, x in enumerate(range(176 + (row % 2) * 11, 344, 27)):
+            tom = (139, 42, 52) if (row + coluna) % 2 else escama_escura
+            pygame.draw.polygon(superficie, tom, [
+                (x, y), (x + 12, y - 5), (x + 24, y), (x + 12, y + 9),
+            ])
+            pygame.draw.line(superficie, escama_luz, (x + 3, y), (x + 11, y - 3), 2)
+
+    for i, x in enumerate((156, 195, 234, 273, 312, 351)):
+        y = (153, 135, 126, 128, 138, 153)[i]
+        pygame.draw.polygon(superficie, contorno, [
+            (x - 11, y + 13), (x + 1, y - 17), (x + 15, y + 14),
+        ])
+        pygame.draw.polygon(superficie, escama_luz, [
+            (x - 5, y + 10), (x + 1, y - 10), (x + 9, y + 10),
+        ])
+
+    pygame.draw.ellipse(superficie, contorno, (316, 126, 145, 101))
+    pygame.draw.ellipse(superficie, escama, (324, 132, 132, 87))
+    pygame.draw.ellipse(superficie, escama_luz, (346, 138, 91, 61))
+    pygame.draw.polygon(superficie, contorno, [
+        (390, 153), (506, 160), (519, 177), (485, 198),
+        (421, 192), (380, 178),
+    ])
+    pygame.draw.polygon(superficie, escama, [
+        (395, 157), (502, 164), (510, 176), (480, 190),
+        (423, 186), (390, 175),
+    ])
+    pygame.draw.polygon(superficie, (72, 23, 36), [
+        (402, 183), (482, 188), (465, 207), (420, 201),
+    ])
+
+    pygame.draw.polygon(superficie, contorno, [(352, 139), (362, 96), (393, 135)])
+    pygame.draw.polygon(superficie, osso, [(360, 132), (366, 105), (384, 133)])
+    pygame.draw.polygon(superficie, contorno, [(400, 132), (433, 91), (430, 143)])
+    pygame.draw.polygon(superficie, osso, [(407, 129), (428, 101), (424, 137)])
+    pygame.draw.polygon(superficie, contorno, [(337, 149), (313, 128), (343, 138)])
+    pygame.draw.polygon(superficie, escama_luz, [(338, 145), (322, 132), (343, 139)])
+    pygame.draw.line(superficie, contorno, (410, 143), (445, 139), 8)
+    pygame.draw.ellipse(superficie, (255, 190, 65), (419, 139, 22, 15))
+    pygame.draw.ellipse(superficie, (24, 13, 20), (427, 140, 5, 14))
+    pygame.draw.circle(superficie, (255, 245, 204), (422, 142), 3)
+    pygame.draw.line(superficie, (48, 19, 28), (474, 164), (483, 166), 4)
+    pygame.draw.line(superficie, contorno, (409, 184), (477, 190), 3)
+    for x in (425, 446, 466):
+        pygame.draw.polygon(superficie, osso, [
+            (x, 185), (x + 7, 186), (x + 4, 193),
+        ])
+
+
+def _desenhar_princesa(superficie):
+    cabelo_sombra = (87, 47, 42)
+    cabelo = (194, 139, 66)
+    cabelo_luz = (239, 195, 106)
+    ouro = (244, 202, 112)
+    pele = (247, 205, 176)
+    vestido_sombra = (60, 35, 83)
+    vestido = (112, 63, 135)
+    vestido_luz = (157, 99, 170)
+
+    pygame.draw.polygon(superficie, cabelo_sombra, [
+        (67, 45), (111, 39), (130, 73), (123, 123),
+        (143, 166), (125, 185), (107, 141), (55, 119),
+        (44, 80),
+    ])
+    pygame.draw.polygon(superficie, cabelo, [
+        (105, 66), (123, 91), (116, 139), (135, 168),
+        (124, 177), (104, 142), (100, 103),
+    ])
+
+    pygame.draw.polygon(superficie, (45, 28, 63), [
+        (65, 91), (111, 91), (151, 231), (25, 231),
+    ])
+    pygame.draw.polygon(superficie, vestido, [
+        (70, 98), (106, 98), (139, 224), (37, 224),
+    ])
+    pygame.draw.polygon(superficie, vestido_luz, [
+        (78, 111), (91, 107), (89, 222), (56, 222),
+    ])
+    pygame.draw.polygon(superficie, (87, 46, 112), [
+        (102, 106), (112, 111), (127, 222), (97, 222),
+    ])
+    pygame.draw.line(superficie, ouro, (33, 225), (143, 225), 4)
+    pygame.draw.line(superficie, (211, 166, 100), (39, 231), (137, 231), 2)
+    for x in (51, 72, 112, 129):
+        pygame.draw.line(superficie, (190, 133, 179), (85, 133), (x, 216), 2)
+
+    pygame.draw.polygon(superficie, vestido_sombra, [
+        (69, 89), (107, 89), (117, 129), (59, 129),
+    ])
+    pygame.draw.polygon(superficie, vestido, [
+        (72, 92), (104, 92), (111, 122), (65, 122),
+    ])
+    pygame.draw.polygon(superficie, (236, 213, 227), [
+        (74, 94), (102, 94), (89, 106),
+    ])
+    pygame.draw.line(superficie, ouro, (66, 126), (110, 126), 3)
+    pygame.draw.polygon(superficie, (143, 43, 69), [
+        (85, 126), (93, 126), (96, 134), (89, 139), (82, 134),
+    ])
+    pygame.draw.polygon(superficie, ouro, [
+        (89, 128), (92, 132), (89, 136), (86, 132),
+    ])
+
+    pygame.draw.line(superficie, pele, (69, 101), (54, 145), 11)
+    pygame.draw.line(superficie, (224, 169, 143), (68, 105), (56, 139), 3)
+    pygame.draw.line(superficie, pele, (107, 101), (124, 140), 11)
+    pygame.draw.line(superficie, (255, 224, 195), (108, 105), (120, 133), 3)
+    pygame.draw.ellipse(superficie, (223, 169, 145), (48, 139, 14, 18))
+    pygame.draw.ellipse(superficie, pele, (119, 134, 14, 18))
+    pygame.draw.polygon(superficie, (91, 43, 54), [
+        (63, 96), (75, 96), (72, 116), (60, 115),
+    ])
+    pygame.draw.polygon(superficie, (91, 43, 54), [
+        (101, 96), (113, 95), (118, 114), (106, 117),
+    ])
+    pygame.draw.ellipse(superficie, (255, 225, 194), (61, 91, 14, 18))
+    pygame.draw.ellipse(superficie, (255, 225, 194), (103, 90, 14, 18))
+
+    pygame.draw.rect(superficie, pele, (82, 78, 14, 23), border_radius=5)
+    pygame.draw.ellipse(superficie, cabelo_sombra, (56, 22, 68, 74))
+    pygame.draw.ellipse(superficie, pele, (66, 28, 49, 61))
+    pygame.draw.ellipse(superficie, (248, 218, 196), (70, 33, 39, 48))
+    pygame.draw.ellipse(superficie, (225, 165, 143), (62, 51, 8, 15))
+
+    pygame.draw.polygon(superficie, cabelo, [
+        (60, 47), (62, 28), (78, 17), (101, 21),
+        (119, 38), (111, 53), (105, 38), (94, 34),
+        (81, 41), (71, 57),
+    ])
+    pygame.draw.polygon(superficie, cabelo_luz, [
+        (66, 34), (79, 22), (99, 25), (108, 34),
+        (91, 30), (78, 37), (70, 49),
+    ])
+    pygame.draw.polygon(superficie, cabelo, [
+        (105, 39), (119, 45), (117, 80), (108, 95),
+        (104, 75),
+    ])
+    pygame.draw.line(superficie, cabelo_luz, (112, 48), (111, 81), 3)
+
+    pygame.draw.line(superficie, (99, 58, 61), (73, 56), (82, 54), 2)
+    pygame.draw.line(superficie, (99, 58, 61), (98, 54), (107, 56), 2)
+    pygame.draw.ellipse(superficie, (54, 67, 83), (75, 57, 6, 8))
+    pygame.draw.ellipse(superficie, (54, 67, 83), (100, 56, 6, 8))
+    pygame.draw.circle(superficie, (255, 250, 235), (77, 58), 1)
+    pygame.draw.circle(superficie, (255, 250, 235), (102, 57), 1)
+    pygame.draw.line(superficie, (220, 147, 132), (91, 60), (89, 70), 2)
+    pygame.draw.line(superficie, (159, 72, 85), (85, 78), (95, 78), 2)
+    pygame.draw.ellipse(superficie, (238, 154, 147), (68, 69, 10, 5))
+    pygame.draw.ellipse(superficie, (238, 154, 147), (103, 68, 10, 5))
+
+    pygame.draw.polygon(superficie, ouro, [
+        (64, 34), (70, 14), (80, 25), (89, 8), (98, 24),
+        (108, 15), (114, 36),
+    ])
+    pygame.draw.line(superficie, (255, 232, 162), (68, 31), (111, 31), 3)
+    pygame.draw.circle(superficie, (157, 42, 75), (90, 22), 5)
+    pygame.draw.circle(superficie, (255, 225, 173), (88, 20), 2)
+
+
+def _desenhar_cavalo(superficie):
+    contorno = (45, 27, 24)
+    pelo = (125, 72, 48)
+    pelo_luz = (165, 103, 65)
+    pelo_sombra = (83, 47, 37)
+    crina = (47, 30, 30)
+    ouro = (205, 157, 79)
+
+    pygame.draw.ellipse(superficie, (28, 21, 28), (34, 220, 274, 27))
+    pygame.draw.lines(superficie, contorno, False, [
+        (66, 135), (43, 151), (25, 179), (14, 198), (24, 207),
+        (43, 190), (62, 171),
+    ], 16)
+    pygame.draw.lines(superficie, pelo_sombra, False, [
+        (66, 135), (43, 151), (25, 179), (16, 198),
+    ], 10)
+    pygame.draw.lines(superficie, crina, False, [(31, 188), (18, 203), (12, 208)], 3)
+    pygame.draw.lines(superficie, (91, 54, 44), False, [(35, 180), (25, 197), (22, 207)], 2)
+
+    pernas = [
+        ((87, 158), (83, 194), (94, 228), (100, 241), False),
+        ((133, 165), (144, 198), (139, 226), (145, 241), True),
+        ((216, 160), (223, 193), (215, 226), (222, 241), True),
+        ((259, 151), (271, 187), (263, 225), (270, 241), False),
+    ]
+    for quadril, joelho, boleto, casco, distante in pernas:
+        cor = pelo_sombra if distante else pelo
+        pygame.draw.lines(superficie, contorno, False, (quadril, joelho, boleto), 22)
+        pygame.draw.lines(superficie, cor, False, (quadril, joelho, boleto), 15)
+        pygame.draw.circle(superficie, pelo_luz if not distante else (111, 64, 46), joelho, 8)
+        pygame.draw.polygon(superficie, contorno, [
+            (casco[0] - 10, casco[1] - 3),
+            (casco[0] + 8, casco[1] - 3),
+            (casco[0] + 12, casco[1] + 9),
+            (casco[0] - 12, casco[1] + 9),
+        ])
+        pygame.draw.line(superficie, (111, 83, 67),
+                         (casco[0] - 8, casco[1]), (casco[0] + 7, casco[1]), 2)
+
+    pygame.draw.ellipse(superficie, contorno, (44, 78, 231, 122))
+    pygame.draw.ellipse(superficie, pelo, (49, 82, 220, 110))
+    pygame.draw.ellipse(superficie, pelo_luz, (67, 89, 171, 53))
+    pygame.draw.ellipse(superficie, (136, 79, 52), (70, 137, 181, 47))
+    pygame.draw.ellipse(superficie, pelo_sombra, (188, 100, 76, 91))
+    pygame.draw.ellipse(superficie, pelo_luz, (198, 111, 47, 63))
+
+    pygame.draw.polygon(superficie, contorno, [
+        (195, 137), (216, 80), (239, 51), (274, 49),
+        (291, 66), (279, 104), (257, 150), (228, 185),
+    ])
+    pygame.draw.polygon(superficie, pelo, [
+        (202, 135), (222, 82), (242, 57), (271, 55),
+        (283, 69), (270, 105), (250, 147), (228, 174),
+    ])
+    pygame.draw.polygon(superficie, pelo_luz, [
+        (226, 84), (243, 61), (264, 60), (269, 77),
+        (250, 111), (236, 130),
+    ])
+    pygame.draw.polygon(superficie, contorno, [
+        (240, 66), (253, 43), (265, 66), (258, 82),
+    ])
+    pygame.draw.polygon(superficie, pelo_sombra, [
+        (246, 64), (253, 49), (260, 68), (255, 75),
+    ])
+    pygame.draw.polygon(superficie, contorno, [
+        (270, 62), (286, 42), (289, 68), (282, 83),
+    ])
+    pygame.draw.polygon(superficie, pelo_sombra, [
+        (276, 63), (284, 49), (285, 70), (281, 76),
+    ])
+
+    pygame.draw.polygon(superficie, contorno, [
+        (249, 62), (274, 47), (304, 55), (319, 75),
+        (310, 92), (334, 99), (330, 112), (302, 119),
+        (278, 106), (258, 91),
+    ])
+    pygame.draw.polygon(superficie, pelo, [
+        (255, 65), (276, 53), (301, 60), (313, 76),
+        (306, 89), (327, 99), (325, 107), (301, 112),
+        (281, 101), (263, 87),
+    ])
+    pygame.draw.polygon(superficie, (193, 128, 83), [
+        (299, 89), (325, 99), (323, 106), (302, 108),
+    ])
+    pygame.draw.polygon(superficie, contorno, [
+        (274, 51), (271, 27), (286, 47), (294, 52),
+    ])
+    pygame.draw.polygon(superficie, contorno, [
+        (291, 51), (307, 30), (305, 62), (299, 68),
+    ])
+    pygame.draw.ellipse(superficie, (39, 29, 29), (285, 70, 8, 7))
+    pygame.draw.circle(superficie, (255, 220, 162), (287, 71), 2)
+    pygame.draw.ellipse(superficie, (77, 39, 33), (318, 96, 5, 3))
+
+    pygame.draw.polygon(superficie, crina, [
+        (238, 57), (247, 47), (252, 68), (244, 82),
+        (253, 97), (239, 113), (246, 130), (227, 151),
+        (234, 126), (220, 111), (233, 93), (224, 79),
+    ])
+    pygame.draw.line(superficie, (107, 65, 48), (239, 69), (232, 112), 3)
+    pygame.draw.lines(superficie, crina, False, [
+        (247, 52), (264, 63), (253, 77), (264, 91),
+    ], 7)
+
+    pygame.draw.polygon(superficie, (56, 32, 39), [
+        (111, 86), (197, 86), (212, 130), (124, 133),
+    ])
+    pygame.draw.polygon(superficie, (131, 43, 55), [
+        (120, 96), (190, 96), (204, 129), (128, 130),
+    ])
+    pygame.draw.line(superficie, ouro, (122, 103), (198, 103), 3)
+    pygame.draw.line(superficie, ouro, (130, 126), (201, 125), 2)
+    pygame.draw.polygon(superficie, (64, 42, 36), [
+        (115, 77), (190, 77), (198, 93), (111, 94),
+    ])
+    pygame.draw.line(superficie, (222, 188, 120), (117, 83), (190, 83), 3)
+
+    pygame.draw.lines(superficie, (72, 42, 39), False, [
+        (268, 78), (284, 91), (310, 96), (326, 101),
+    ], 3)
+    pygame.draw.line(superficie, ouro, (274, 81), (299, 96), 2)
+    pygame.draw.line(superficie, (69, 39, 36), (305, 87), (321, 99), 3)
+    pygame.draw.line(superficie, (207, 151, 98), (207, 116), (223, 143), 2)
+    pygame.draw.line(superficie, (226, 174, 114), (92, 102), (150, 100), 2)
+
+
+def _desenhar_fogo(superficie):
+    pygame.draw.polygon(superficie, (111, 28, 23), [
+        (32, 63), (19, 58), (7, 48), (10, 38), (16, 35),
+        (9, 27), (18, 26), (18, 13), (26, 19), (32, 3),
+        (39, 19), (45, 11), (47, 27), (56, 23), (53, 35),
+        (62, 40), (56, 52), (45, 60),
+    ])
+    pygame.draw.polygon(superficie, (229, 71, 25), [
+        (32, 59), (21, 54), (16, 45), (23, 38), (18, 30),
+        (26, 33), (28, 19), (34, 30), (39, 15), (41, 32),
+        (49, 27), (46, 40), (54, 44), (47, 54),
+    ])
+    pygame.draw.polygon(superficie, (255, 151, 37), [
+        (32, 56), (24, 50), (25, 43), (31, 38), (29, 31),
+        (35, 38), (39, 29), (41, 40), (47, 43), (43, 52),
+    ])
+    pygame.draw.polygon(superficie, (255, 222, 106), [
+        (32, 53), (27, 48), (30, 42), (34, 38),
+        (38, 42), (40, 49), (36, 54),
+    ])
+    pygame.draw.ellipse(superficie, (255, 249, 202), (31, 43, 8, 12))
+    pygame.draw.line(superficie, (255, 205, 72), (13, 49), (19, 53), 2)
+    pygame.draw.line(superficie, (255, 205, 72), (49, 54), (55, 49), 2)
+    pygame.draw.circle(superficie, (255, 215, 91), (14, 19), 2)
+    pygame.draw.circle(superficie, (255, 230, 126), (52, 16), 2)
+
+
+def _desenhar_sprite_por_codigo(nome, superficie):
+    if nome.startswith("dragao_"):
+        _desenhar_dragao(superficie)
+        return pygame.transform.flip(superficie, True, False)
+    elif nome == "princesa":
+        _desenhar_princesa(superficie)
+    elif nome == "cavalo":
+        _desenhar_cavalo(superficie)
+    elif nome == "fogo":
+        _desenhar_fogo(superficie)
+    elif nome == "gosma":
+        pygame.draw.circle(superficie, (104, 207, 91), superficie.get_rect().center, min(superficie.get_size()) // 2)
+        pygame.draw.circle(superficie, (196, 255, 160), superficie.get_rect().center, max(2, min(superficie.get_size()) // 4))
+    else:
+        raise ValueError(f"Sprite procedural desconhecido: {nome}")
+    return superficie
+
+
+def sprite(nome, escala=1.0, espelhar=False):
+    if escala <= 0:
+        raise ValueError("A escala do sprite deve ser maior que zero.")
+    if nome not in _TAMANHOS_SPRITES:
+        raise ValueError(f"Sprite procedural desconhecido: {nome}")
+    if nome not in _SPRITES:
+        superficie = pygame.Surface(_TAMANHOS_SPRITES[nome], pygame.SRCALPHA)
+        _SPRITES[nome] = _desenhar_sprite_por_codigo(nome, superficie)
+
+    base = _SPRITES[nome]
+    tamanho = (max(1, round(base.get_width() * escala)), max(1, round(base.get_height() * escala)))
+    resultado = base.copy() if tamanho == base.get_size() else pygame.transform.smoothscale(base, tamanho)
+    if espelhar:
+        resultado = pygame.transform.flip(resultado, True, False)
+    return resultado
+
+
+def texto(superficie, conteudo, tamanho, cor, posicao, alinhamento="centro", alfa=255):
+    if not pygame.font.get_init():
+        pygame.font.init()
+    imagem_texto = pygame.font.Font(None, tamanho).render(str(conteudo), True, cor)
+    imagem_texto.set_alpha(max(0, min(255, alfa)))
+    caixa = imagem_texto.get_rect()
+    if alinhamento == "direita":
+        caixa.midright = posicao
+    elif alinhamento == "esquerda":
+        caixa.midleft = posicao
+    else:
+        caixa.center = posicao
+    superficie.blit(imagem_texto, caixa)
