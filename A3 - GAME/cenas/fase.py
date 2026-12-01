@@ -12,7 +12,8 @@ from entidades.inimigos_comuns import (
     ZumbiAnciao,
     GuardiaoFloresta,
     Fantasma,
-    MonstroPalido
+    MonstroPalido,
+    ColossoCorrompido
 )
 from entidades.obstaculos import OrbeChama
 from entidades.projetil import ProjetilPlasma, ParticulaPlasma
@@ -225,6 +226,7 @@ class Fase(Cena):
     def __init__(self, jogo, numero=1):
         super().__init__(jogo)
         self.numero = numero
+        eh_fase_1 = (numero == 1)
         eh_fase_2 = (numero == 2)
         eh_fase_3 = (numero == 3)
         eh_fase_4 = (numero == 4)   # fase final: tela estática (câmera parada)
@@ -310,6 +312,12 @@ class Fase(Cena):
             self.inimigos += [ZumbiTsunami(ix, iy) for ix, iy in getattr(dados, "zumbis", [])]
             self.inimigos += [ZumbiAnciao(ix, iy) for ix, iy in getattr(dados, "zumbis_brutos", [])]
             for ix, iy in getattr(dados, "chefes", []):
+                if eh_fase_1:   # Fase 1: o chefe 'C' é o Colosso Corrompido
+                    chefe_fase1 = ColossoCorrompido(ix, iy)
+                    self.inimigos.append(chefe_fase1)
+                    if self.chefe is None:
+                        self.chefe = chefe_fase1
+                    continue
                 guardiao = GuardiaoFloresta(ix, iy)
                 self.inimigos.append(guardiao)
                 if self.chefe is None:
@@ -776,6 +784,16 @@ class Fase(Cena):
             else:
                 inimigo.atualizar(dt, self.solidos, self.jogador)
 
+            if isinstance(inimigo, ColossoCorrompido):
+                inimigo.lacaios_ativos = sum(
+                    1 for i in self.inimigos
+                    if i.vivo and getattr(i, "invocado", False)
+                )
+                self._eventos_colosso(inimigo)
+                if inimigo.invocados_pendentes:
+                    novos_fantasmas.extend(inimigo.invocados_pendentes)
+                    inimigo.invocados_pendentes.clear()
+
             ondas = getattr(inimigo, "ondas_pendentes", None)
             if ondas:
                 self.ondas_sombrias.extend(ondas)
@@ -788,6 +806,36 @@ class Fase(Cena):
 
         if novos_fantasmas:
             self.inimigos.extend(novos_fantasmas)
+
+    def _eventos_colosso(self, colosso):
+        """Sons, tremor e mensagens do Colosso Corrompido (chefe da Fase 1)."""
+        for ev in colosso.eventos:
+            if ev == "rugido":
+                self._som("invocar")
+                self._tremer_camera(0.6, 7)
+                self.mensagem = (
+                    "O Colosso Corrompido despertou!",
+                    "Atire de perto (J/X) e use o Dash (K/SHIFT) para atravessar as investidas!",
+                )
+                self.tempo_mensagem = 4.0
+            elif ev == "investida":
+                self._som("dash")
+            elif ev == "pouso":
+                self._som("dano")
+                self._tremer_camera(0.35, 9)
+                self._emitir_particulas(
+                    colosso.rect.centerx, colosso.rect.bottom, 18, (150, 110, 150),
+                    vel_x=(-220, 220), vel_y=(-240, -40), raio=4, vida=0.5, grav=420.0
+                )
+            elif ev == "invocar":
+                self._som("invocar")
+                self._tremer_camera(0.2, 5)
+            elif ev == "enfurecer":
+                self._som("invocar")
+                self._tremer_camera(0.5, 8)
+                self.mensagem = ("O Colosso entrou em fúria!", "Ele está mais rápido e chamando reforços!")
+                self.tempo_mensagem = 3.2
+        colosso.eventos.clear()
 
     def _eventos_dragao(self, dragao):
         """Sons, tremor e mensagens do Dragão Vermelho (Fase 4)."""
@@ -970,6 +1018,32 @@ class Fase(Cena):
         if self.numero == 2:
             return
         eh_chefe = getattr(inimigo, "eh_chefe", False)
+        if eh_chefe and self.numero == 1:
+            # Chefe da Fase 1 explode em pedaços e leva os lacaios junto
+            self._explodir_orgaos_chefe(inimigo)
+            self._tremer_camera(0.5, 11)
+            self._som("hitkill_fantasma")
+            self.hitstop = 0.08
+            self.ondas_sombrias.clear()
+            for outro in self.inimigos:
+                if outro is not inimigo and outro.vivo and getattr(outro, "invocado", False):
+                    outro.vivo = False
+                    self._emitir_particulas(
+                        outro.rect.centerx, outro.rect.centery, 10, (130, 22, 30),
+                        vel_x=(-200, 200), vel_y=(-240, -40), raio=4, vida=0.45
+                    )
+            self.orbes_cura.append(OrbeChama(inimigo.rect.centerx, inimigo.rect.centery))
+            self.mensagem = (
+                "Colosso Corrompido Derrotado!",
+                "O selo se desfez — entre no portal para seguir viagem!",
+            )
+            self.tempo_mensagem = 5.0
+            if self.saida:
+                self._emitir_particulas(
+                    self.saida.rect.centerx, self.saida.rect.centery, 26, config.DOURADO,
+                    vel_x=(-160, 160), vel_y=(-200, 60), raio=4, vida=0.65, grav=60.0
+                )
+            return
         if eh_chefe:
             # Chefe da Fase 3 derrete como uma gosma
             self._derreter_chefe_gosma(inimigo)
@@ -998,6 +1072,9 @@ class Fase(Cena):
                     self.fila_spawns.append(random.uniform(1.1, 2.0))
                     if self.zumbis_derrotados % 2 == 0:
                         self.fila_spawns.append(random.uniform(2.1, 3.3))
+
+        if self.numero == 1 and getattr(inimigo, "invocado", False) and random.random() < 0.45:
+            self.orbes_cura.append(OrbeChama(inimigo.rect.centerx, inimigo.rect.centery))
 
         eh_anciao = isinstance(inimigo, ZumbiAnciao)
         if self.numero == 3 and (eh_chefe or eh_anciao or random.random() < 0.16):
@@ -1170,6 +1247,8 @@ class Fase(Cena):
                 if self.aviso_portal_cooldown <= 0:
                     if self.numero == 2:
                         self.mensagem = ("Fenda Dimensional Selada!", "Derrote o Monstro Pálido para atravessar o portal!")
+                    elif self.numero == 1:
+                        self.mensagem = ("Portal Selado!", "Derrote o Colosso Corrompido para liberar a passagem!")
                     else:
                         self.mensagem = (
                             "Portal Selado pelas Trevas!",
@@ -1435,7 +1514,9 @@ class Fase(Cena):
         bx = config.LARGURA // 2 - larg_barra // 2
         by = 48
 
-        if self.numero == 2:
+        if self.numero == 1:
+            titulo_txt = "COLOSSO CORROMPIDO - SENHOR DAS RUÍNAS"
+        elif self.numero == 2:
             titulo_txt = "MONSTRO PÁLIDO - SENHOR DO CEMITÉRIO"
         else:
             nome_chefe = getattr(chefe, "nome", "ABOMINAÇÃO DERRETIDA").upper()
@@ -1610,7 +1691,7 @@ class Fase(Cena):
             gosma.desenhar(tela, self.camera)
 
         for inimigo in self.inimigos:
-            if self.numero == 1:
+            if self.numero == 1 and not isinstance(inimigo, ColossoCorrompido):
                 self._desenhar_inimigo_fase1(tela, inimigo)
             else:
                 inimigo.desenhar(tela, self.camera)

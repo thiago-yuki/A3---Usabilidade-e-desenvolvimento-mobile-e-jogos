@@ -1,4 +1,5 @@
 import math
+import random
 import pygame
 import config
 from entidades.inimigo import Inimigo
@@ -1288,3 +1289,418 @@ class MonstroPalido(Inimigo):
         pygame.draw.lines(tela, cor_pele, False, [ombro, cotovelo, mao], 6)
         for g in (-4, 0, 4):
             pygame.draw.line(tela, (90, 85, 100), mao, (mao[0] + d * 10, mao[1] + g + 4), 2)
+
+class OndaEscombros(OndaSombria):
+    """Onda de choque rasteira (estilhaços e lodo carmesim) lançada pelo Colosso Corrompido."""
+
+    def __init__(self, x, y_base, direcao):
+        super().__init__(x, y_base, direcao)
+        self.vel_x = 300.0 * direcao
+        self.alcance_max = 430.0
+
+    def desenhar(self, tela, camera):
+        r = camera.aplicar(self.rect)
+        if r.right < -25 or r.left > config.LARGURA + 25:
+            return
+        d = self.direcao
+        onda_y = int(math.sin(self.anim_t * 18) * 3)
+        topo_x = r.right if d == 1 else r.left
+        base_tras_x = r.left if d == 1 else r.right
+
+        pygame.draw.polygon(tela, (84, 28, 54), [
+            (base_tras_x, r.bottom),
+            (base_tras_x + d * 6, r.y + 10 - onda_y),
+            (r.centerx + d * 2, r.y + 1 + onda_y),
+            (topo_x, r.bottom - 10),
+            (topo_x - d * 5, r.bottom),
+        ])
+        pygame.draw.polygon(tela, (196, 82, 104), [
+            (base_tras_x + d * 7, r.bottom - 4),
+            (r.centerx + d * 2, r.y + 8 + onda_y),
+            (topo_x - d * 4, r.bottom - 6),
+        ], 2)
+        pygame.draw.circle(tela, (236, 150, 160), (r.centerx - d * 4, r.y + 9 + onda_y), 3)
+        pygame.draw.circle(tela, (160, 120, 200), (base_tras_x + d * 7, r.bottom - 9), 4)
+
+
+class ColossoCorrompido(Inimigo):
+    """Chefe da Fase 1 (C): gigante de carne corrompida que desperta nas ruínas.
+
+    Ataques (mesma ideia dos chefes das fases 2 e 3):
+      - investida: telegrafa, corre em linha reta e fica exausto (janela para atirar);
+      - salto esmagador: pula em cima do jogador e solta ondas de choque para os dois lados;
+      - enfurecido (<= 50% da vida): fica mais rápido e invoca Guerreiros Corrompidos.
+    """
+
+    eh_chefe = True
+    nome = "COLOSSO CORROMPIDO"
+
+    VIDA = 30
+    LIMITE_LACAIOS = 3
+
+    def __init__(self, x_centro, y_base):
+        super().__init__(x_centro, y_base, largura=96, altura=120,
+                         vida=self.VIDA, dano=1, velocidade=104, cor=(164, 49, 62))
+        self.anim_t = 0.0
+        self.estado = "dormindo"      # dormindo | acordando | perseguindo | prep_investida |
+                                      # investindo | exausto | prep_salto | no_ar | invocando
+        self.timer_estado = 0.0
+        self.recarga_ataque = 2.0
+        self.ultimo_ataque = None
+        self.enfurecido = False
+        self.lacaios_ativos = 0
+        self.limite_esq = None
+        self.limite_dir = None
+        self.trava_direcao = 0.0
+        self.salto_vx = 0.0
+
+        # Hooks lidos pela Fase
+        self.ondas_pendentes = []
+        self.invocados_pendentes = []
+        self.tremor_pendente = False
+        self.eventos = []
+
+    # ---------- dano ----------
+    def receber_dano(self, dano, origem_x):
+        """Sem empurrão (é pesado demais); só pisca e acorda se estava dormindo."""
+        if self.estado == "dormindo":
+            self._acordar()
+        self.vida -= dano
+        self.tempo_dano = 0.12
+        if self.vida <= 0:
+            self.vivo = False
+            return
+        if not self.enfurecido and self.vida <= self.vida_max // 2:
+            self.enfurecido = True
+            self.velocidade = 128
+            self.estado = "invocando"
+            self.timer_estado = 0.9
+            self.vel.x = 0
+            self.eventos.append("enfurecer")
+
+    def _acordar(self):
+        self.estado = "acordando"
+        self.timer_estado = 1.3
+        self.eventos.append("rugido")
+
+    # ---------- utilidades ----------
+    def _calcular_limites(self, plataformas):
+        if self.limite_esq is not None:
+            return
+        for p in plataformas:
+            if p.rect.left <= self.rect.centerx <= p.rect.right and abs(p.rect.top - self.rect.bottom) <= 4:
+                self.limite_esq = p.rect.left + 8
+                self.limite_dir = p.rect.right - 8
+                return
+
+    def _tem_chao_frente(self, plataformas, sentido):
+        pe_x = self.rect.right + 10 if sentido == 1 else self.rect.left - 10
+        pe_y = self.rect.bottom + 8
+        return any(p.rect.collidepoint(pe_x, pe_y) for p in plataformas)
+
+    def _escolher_ataque(self, distancia_x):
+        opcoes = ["investida", "salto"]
+        if self.enfurecido and self.lacaios_ativos < 2:
+            opcoes.append("invocar")
+        if distancia_x < 170:
+            opcoes += ["salto", "salto"]
+        elif distancia_x > 330:
+            opcoes += ["investida", "investida"]
+        if self.ultimo_ataque in opcoes and len(set(opcoes)) > 1:
+            opcoes = [o for o in opcoes if o != self.ultimo_ataque]
+        return random.choice(opcoes)
+
+    def _soltar_ondas(self):
+        base = self.rect.bottom
+        self.ondas_pendentes.append(OndaEscombros(self.rect.left - 8, base, -1))
+        self.ondas_pendentes.append(OndaEscombros(self.rect.right + 8, base, 1))
+        self.tremor_pendente = True
+        self.eventos.append("pouso")
+
+    def _invocar(self):
+        vagas = self.LIMITE_LACAIOS - self.lacaios_ativos
+        for lado in (-1, 1)[:max(0, vagas)]:
+            x = self.rect.centerx + lado * 110
+            if self.limite_esq is not None:
+                x = max(self.limite_esq + 24, min(self.limite_dir - 24, x))
+            lacaio = GuerreiroCorrompido(x, self.rect.bottom)
+            lacaio.invocado = True
+            lacaio.direcao = -lado
+            self.invocados_pendentes.append(lacaio)
+        self.eventos.append("invocar")
+
+    # ---------- IA ----------
+    def atualizar(self, dt, plataformas, alvo=None):
+        self.anim_t += dt
+        self.tempo_dano = max(0.0, self.tempo_dano - dt)
+        self.recarga_ataque = max(0.0, self.recarga_ataque - dt)
+        self.trava_direcao = max(0.0, self.trava_direcao - dt)
+        self._calcular_limites(plataformas)
+
+        dx = alvo.rect.centerx - self.rect.centerx if alvo is not None else 0
+        dy = abs(alvo.rect.centery - self.rect.centery) if alvo is not None else 9999
+        distancia_x = abs(dx)
+        fator = 1.25 if self.enfurecido else 1.0
+
+        if self.estado == "dormindo":
+            self.vel.x = 0
+            if alvo is not None and distancia_x < 620 and dy < 260:
+                self._acordar()
+
+        elif self.estado == "acordando":
+            self.vel.x = 0
+            self.timer_estado -= dt
+            if self.timer_estado <= 0:
+                self.estado = "perseguindo"
+                self.recarga_ataque = 1.2
+
+        elif self.estado == "perseguindo":
+            if alvo is not None:
+                if abs(dx) > 28 and self.trava_direcao <= 0:
+                    nova = 1 if dx > 0 else -1
+                    if nova != self.direcao:
+                        self.direcao = nova
+                        self.trava_direcao = 0.35
+                self.vel.x = self.direcao * self.velocidade
+                if self.no_chao and self.recarga_ataque <= 0:
+                    ataque = self._escolher_ataque(distancia_x)
+                    self.ultimo_ataque = ataque
+                    self.vel.x = 0
+                    if ataque == "investida":
+                        self.estado, self.timer_estado = "prep_investida", 0.65 / fator
+                    elif ataque == "salto":
+                        self.estado, self.timer_estado = "prep_salto", 0.5 / fator
+                    else:
+                        self.estado, self.timer_estado = "invocando", 0.9
+
+        elif self.estado == "prep_investida":
+            self.vel.x = 0
+            self.timer_estado -= dt
+            if self.timer_estado <= 0:
+                self.estado = "investindo"
+                self.timer_estado = 0.8
+                self.eventos.append("investida")
+
+        elif self.estado == "investindo":
+            self.vel.x = self.direcao * 340 * fator
+            self.timer_estado -= dt
+            if self.timer_estado <= 0:
+                self._exaurir()
+
+        elif self.estado == "exausto":
+            self.vel.x = 0
+            self.timer_estado -= dt
+            if self.timer_estado <= 0:
+                self.estado = "perseguindo"
+                self.recarga_ataque = 1.5 / fator
+
+        elif self.estado == "prep_salto":
+            self.vel.x = 0
+            self.timer_estado -= dt
+            if self.timer_estado <= 0:
+                alvo_x = alvo.rect.centerx if alvo is not None else self.rect.centerx
+                if self.limite_esq is not None:
+                    alvo_x = max(self.limite_esq + self.rect.width // 2,
+                                 min(self.limite_dir - self.rect.width // 2, alvo_x))
+                tempo_voo = 0.85
+                self.salto_vx = (alvo_x - self.rect.centerx) / tempo_voo
+                self.salto_vx = max(-380, min(380, self.salto_vx))
+                self.vel.y = -780
+                self.no_chao = False
+                self.estado = "no_ar"
+                self.timer_estado = 0.2          # evita detectar o chão no primeiro frame
+
+        elif self.estado == "no_ar":
+            self.vel.x = self.salto_vx
+            self.timer_estado -= dt
+
+        elif self.estado == "invocando":
+            self.vel.x = 0
+            self.timer_estado -= dt
+            if self.timer_estado <= 0:
+                self._invocar()
+                self.estado = "perseguindo"
+                self.recarga_ataque = 2.0
+
+        self._mover(dt, plataformas)
+
+    def _exaurir(self):
+        self.estado = "exausto"
+        self.timer_estado = 1.0
+        self.vel.x = 0
+        self.recarga_ataque = 1.6
+
+    def _mover(self, dt, plataformas):
+        self.vel.y = min(self.vel.y + config.GRAVIDADE * dt, config.VELOCIDADE_QUEDA_MAX)
+
+        # --- eixo X ---
+        movendo = self.vel.x != 0
+        sentido = 1 if self.vel.x > 0 else -1
+        if movendo and self.no_chao and self.estado != "no_ar" and not self._tem_chao_frente(plataformas, sentido):
+            self.vel.x = 0
+            if self.estado == "investindo":
+                self._exaurir()
+            movendo = False
+
+        self.pos.x += self.vel.x * dt
+        self.rect.x = round(self.pos.x)
+        bateu = False
+        for p in plataformas:
+            if self.rect.colliderect(p.rect):
+                if self.vel.x > 0:
+                    self.rect.right = p.rect.left
+                elif self.vel.x < 0:
+                    self.rect.left = p.rect.right
+                self.pos.x = self.rect.x
+                bateu = True
+
+        if self.limite_esq is not None and self.estado != "no_ar":
+            if self.rect.left < self.limite_esq:
+                self.rect.left = int(self.limite_esq)
+                self.pos.x = self.rect.x
+                bateu = True
+            elif self.rect.right > self.limite_dir:
+                self.rect.right = int(self.limite_dir)
+                self.pos.x = self.rect.x
+                bateu = True
+
+        if bateu and self.estado == "investindo":
+            self.tremor_pendente = True          # bateu na parede: treme a tela e fica exausto
+            self._exaurir()
+
+        # --- eixo Y ---
+        estava_no_ar = self.estado == "no_ar"
+        self.pos.y += self.vel.y * dt
+        self.rect.y = round(self.pos.y)
+        self.no_chao = False
+        for p in plataformas:
+            if self.rect.colliderect(p.rect):
+                if self.vel.y > 0:
+                    self.rect.bottom = p.rect.top
+                    self.no_chao = True
+                elif self.vel.y < 0:
+                    self.rect.top = p.rect.bottom
+                self.vel.y = 0
+                self.pos.y = self.rect.y
+
+        if estava_no_ar and self.no_chao and self.timer_estado <= 0:
+            self._soltar_ondas()
+            self.estado = "exausto"
+            self.timer_estado = 0.7
+            self.vel.x = 0
+            self.recarga_ataque = 1.4
+
+    # ---------- desenho ----------
+    def desenhar(self, tela, camera):
+        r = camera.aplicar(self.rect)
+        if r.right < -80 or r.left > config.LARGURA + 80:
+            return
+
+        d = self.direcao
+        t = self.anim_t
+        atingido = self.tempo_dano > 0
+        dormindo = self.estado == "dormindo"
+        agachado = self.estado in ("prep_investida", "prep_salto", "invocando")
+        agachar = 12 if agachado else 0
+        esticado = -10 if self.estado == "no_ar" else 0
+        respiro = int(math.sin(t * (2.0 if dormindo else 5.0)) * 3)
+
+        base = (96, 20, 36) if not self.enfurecido else (118, 26, 70)
+        corpo = (178, 52, 66) if not self.enfurecido else (200, 56, 104)
+        brilho = (222, 108, 118) if not self.enfurecido else (236, 130, 190)
+        if atingido:
+            base, corpo, brilho = (205, 205, 210), (245, 245, 248), (255, 255, 255)
+
+        # aura de fúria
+        if self.enfurecido and not atingido:
+            aura = pygame.Surface((r.width + 90, r.height + 90), pygame.SRCALPHA)
+            alfa = int(45 + 25 * math.sin(t * 8))
+            pygame.draw.ellipse(aura, (170, 60, 220, alfa), aura.get_rect())
+            tela.blit(aura, (r.x - 45, r.y - 45))
+
+        # sombra no chão
+        pygame.draw.ellipse(tela, (22, 16, 30), (r.x - 12, r.bottom - 9, r.width + 24, 16))
+
+        topo = r.y + agachar + esticado
+        altura_corpo = r.height - agachar
+
+        # espinhos de pedra nas costas
+        for i in range(4):
+            sx = r.centerx - d * (10 + i * 15)
+            sy = topo + 18 + i * 9
+            pygame.draw.polygon(tela, (98, 90, 108) if not atingido else (230, 230, 235), [
+                (sx, sy), (sx - d * 18, sy - 22 - i * 2), (sx - d * 4, sy + 14)])
+
+        # pernas
+        passo = int(math.sin(t * (16 if self.estado == "investindo" else 7)) * 6) if abs(self.vel.x) > 5 else 0
+        for off, sinal in ((20, 1), (r.width - 46, -1)):
+            perna = pygame.Rect(r.x + off + passo * sinal, r.bottom - 34, 26, 34)
+            pygame.draw.rect(tela, base, perna, border_radius=8)
+            pygame.draw.ellipse(tela, corpo, (perna.x - 4, perna.bottom - 12, perna.width + 8, 12))
+
+        # corpo
+        massa = pygame.Rect(r.x + 4, topo + 14 + respiro // 2, r.width - 8, altura_corpo - 22)
+        pygame.draw.ellipse(tela, base, massa.inflate(0, 6).move(0, 4))
+        pygame.draw.ellipse(tela, corpo, massa)
+        pygame.draw.arc(tela, brilho, massa.inflate(-24, -22), 0.5, 2.6, 4)
+
+        # cicatrizes e pústulas
+        for px, py, pr in ((r.x + 24, topo + 58, 7), (r.right - 26, topo + 50, 6), (r.centerx + d * 8, topo + 86 - agachar, 8)):
+            pygame.draw.circle(tela, base, (px, py), pr)
+            pygame.draw.circle(tela, brilho, (px - 1, py - 1), max(2, pr // 2))
+        pygame.draw.line(tela, base, (r.x + 30, topo + 30), (r.x + 50, topo + 70), 3)
+        pygame.draw.line(tela, base, (r.right - 34, topo + 28), (r.right - 52, topo + 64), 3)
+
+        # coroa de entulho quebrada
+        coroa_y = topo + 14 + respiro // 2
+        for i, alt in enumerate((20, 30, 24, 32, 18)):
+            cx = r.x + 16 + i * 16
+            pygame.draw.polygon(tela, (118, 108, 128) if not atingido else (235, 235, 240), [
+                (cx - 7, coroa_y + 6), (cx, coroa_y - alt + 6), (cx + 7, coroa_y + 6)])
+        pygame.draw.rect(tela, (70, 62, 82) if not atingido else (220, 220, 226),
+                         (r.x + 8, coroa_y + 4, r.width - 16, 8), border_radius=3)
+
+        # braço / punho
+        braco_x = r.right - 16 if d == 1 else r.left - 24
+        braco_y = topo + 56 + (int(math.sin(t * 6) * 4) if self.estado == "investindo" else 0)
+        pygame.draw.rect(tela, base, (braco_x, braco_y, 40, 26), border_radius=11)
+        pygame.draw.rect(tela, corpo, (braco_x + 2, braco_y + 2, 36, 18), border_radius=9)
+        ponta = braco_x + 40 if d == 1 else braco_x
+        for gy in (braco_y + 4, braco_y + 12, braco_y + 20):
+            pygame.draw.line(tela, (222, 214, 196), (ponta, gy), (ponta + d * 11, gy + 3), 3)
+
+        # rosto: olhos grandes (estilo dos inimigos da fase) e boca de dentes
+        olho_y = topo + 38 + respiro // 2
+        cor_olho = (255, 220, 70) if agachado else (210, 90, 86)
+        for ox in (r.centerx - 16 + d * 6, r.centerx + 16 + d * 6):
+            if dormindo:
+                pygame.draw.line(tela, (50, 20, 30), (ox - 9, olho_y), (ox + 9, olho_y), 4)
+                continue
+            pygame.draw.circle(tela, (36, 14, 22), (ox, olho_y), 13)
+            pygame.draw.circle(tela, cor_olho, (ox, olho_y), 10)
+            pygame.draw.circle(tela, (241, 220, 163), (ox, olho_y), 6)
+            pygame.draw.circle(tela, (30, 20, 26), (ox + d * 2, olho_y), 3)
+
+        boca = pygame.Rect(r.centerx - 24 + d * 6, olho_y + 18, 48, 20 if not agachado else 28)
+        if self.estado in ("acordando", "prep_investida", "prep_salto", "invocando"):
+            boca.height += 8
+        pygame.draw.rect(tela, (56, 8, 18), boca, border_radius=8)
+        for dx_dente in range(boca.x + 5, boca.right - 6, 9):
+            pygame.draw.polygon(tela, (226, 214, 170), [(dx_dente, boca.y), (dx_dente + 6, boca.y), (dx_dente + 3, boca.y + 9)])
+            pygame.draw.polygon(tela, (226, 214, 170), [(dx_dente + 1, boca.bottom), (dx_dente + 7, boca.bottom), (dx_dente + 4, boca.bottom - 8)])
+
+        # aviso de ataque: seta no chão na direção da investida / marcador sobre o salto
+        if self.estado == "prep_investida":
+            sx = r.right + 16 if d == 1 else r.left - 16
+            for k in range(3):
+                px = sx + d * k * 22
+                pygame.draw.polygon(tela, (255, 210, 70), [
+                    (px, r.bottom - 22), (px + d * 14, r.bottom - 12), (px, r.bottom - 2)])
+        elif self.estado == "prep_salto":
+            pygame.draw.polygon(tela, (255, 210, 70), [
+                (r.centerx - 10, r.y - 26), (r.centerx + 10, r.y - 26), (r.centerx, r.y - 10)])
+        elif self.estado == "exausto":
+            for k in range(3):
+                ang = t * 5 + k * 2.1
+                pygame.draw.circle(tela, (255, 235, 140),
+                                   (int(r.centerx + math.cos(ang) * 26), int(r.y - 6 + math.sin(ang) * 6)), 4)
